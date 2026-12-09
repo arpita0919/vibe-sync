@@ -1,13 +1,30 @@
 {
   "name": "vibe-sync",
-  "displayName": "vibe sync",
-  "description": "an extension that changes your vs colours based on the tracks youre playing.",
-  "version": "0.0.1",
+  "displayName": "Vibe Sync",
+  "description": "Re-themes VS Code from the album art of the song playing in Spotify.",
+  "version": "0.1.0",
+  "publisher": "YOUR-PUBLISHER-ID",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YOUR-GITHUB-USERNAME/vibe-sync"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
   "categories": [
+    "Themes",
     "Other"
+  ],
+  "keywords": [
+    "spotify",
+    "music",
+    "theme",
+    "album art",
+    "colors",
+    "aesthetic",
+    "vibe"
   ],
   "activationEvents": [
     "onStartupFinished"
@@ -15,15 +32,15 @@
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
-  {
-    "command": "vibe-sync.toggle",
-    "title": "Vibe Sync: Turn On/Off"
-  },
-  {
-    "command": "vibe-sync.reset",
-    "title": "Vibe Sync: Reset Colours"
-  }
-]
+      {
+        "command": "vibe-sync.toggle",
+        "title": "Vibe Sync: Turn On/Off"
+      },
+      {
+        "command": "vibe-sync.reset",
+        "title": "Vibe Sync: Reset Colours"
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
@@ -36,7 +53,7 @@
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "24.x",
-    "@types/vscode": "^1.146.0",
+    "@types/vscode": "~1.90.0",
     "@vscode/test-cli": "^0.0.15",
     "@vscode/test-electron": "^3.0.0",
     "eslint": "^10.5.0",

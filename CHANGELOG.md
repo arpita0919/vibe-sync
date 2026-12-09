@@ -1,9 +1,3 @@
-# Change Log
-
-All notable changes to the "vibe-sync" extension will be documented in this file.
-
-Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
-
-## [Unreleased]
-
-- Initial release
+Change Log
+0.1.0
+First release: live album-art themes from Spotify on macOS, now-playing status bar item, on/off toggle, automatic reset.

@@ -1,71 +1,32 @@
-# vibe-sync README
+Vibe Sync
+Your editor, styled by whatever you're listening to.
 
-This is the README for your extension "vibe-sync". After writing up a brief description, we recommend including the following sections.
+Vibe Sync reads the song playing in Spotify and re-themes VS Code from its album art. Backgrounds take on the album's muted tones, while the cursor, selections, keywords and accents pick up its brightest colours. Skip a track and your whole setup changes with it.
 
-## Features
+Features
+Live album-art themes. Every new song repaints the editor, sidebar, terminal, tabs and status bar within about 3 seconds.
+Readable by design. Backgrounds stay dark; album colours are softened into pastel highlights.
+Code colours too. Keywords, function names, strings and comments follow the album palette.
+Now playing in the status bar. See the current song and artist at a glance.
+One-click toggle. Click the song in the status bar to turn Vibe Sync off and get your normal theme back.
+Leaves no trace. Your original colours are restored when you turn it off, close VS Code or uninstall.
+Requirements
+macOS with the Spotify desktop app. No Spotify login or Premium needed.
+The first time it runs, macOS asks whether VS Code may control Spotify. Click OK. If you clicked "Don't Allow", turn it on in System Settings → Privacy & Security → Automation → Visual Studio Code → Spotify.
+Windows and Linux aren't supported yet.
 
-Describe specific features of your extension including screenshots of your extension in action. Image paths are relative to this README file.
+Commands
+Command	What it does
+Vibe Sync: Turn On/Off	Same as clicking the song in the status bar
+Vibe Sync: Reset Colours	Puts your original theme colours back
+How it works
+Every 3 seconds Vibe Sync asks the Spotify app (through AppleScript) what's playing. When the song changes, it downloads the album art, extracts a palette with node-vibrant, and writes the colours to your workbench.colorCustomizations and editor.tokenColorCustomizations settings. Your own customisations are saved first and restored afterwards.
 
-For example if there is an image subfolder under your extension project workspace:
+Known issues
+Vibe Sync changes your global VS Code settings while it's on, so every open VS Code window follows the music.
+Settings Sync users: the album colours may sync to other machines while Vibe Sync is on.
+Release notes
+See CHANGELOG.md.
 
-\!\[feature X\]\(images/feature-x.png\)
+Made by Arpita.
 
-> Tip: Many popular extensions utilize animations. This is an excellent way to show off your extension! We recommend short, focused animations that are easy to follow.
-
-## Requirements
-
-If you have any requirements or dependencies, add a section describing those and how to install and configure them.
-
-## Extension Settings
-
-Include if your extension adds any VS Code settings through the `contributes.configuration` extension point.
-
-For example:
-
-This extension contributes the following settings:
-
-* `myExtension.enable`: Enable/disable this extension.
-* `myExtension.thing`: Set to `blah` to do something.
-
-## Known Issues
-
-Calling out known issues can help limit users opening duplicate issues against your extension.
-
-## Release Notes
-
-Users appreciate release notes as you update your extension.
-
-### 1.0.0
-
-Initial release of ...
-
-### 1.0.1
-
-Fixed issue #.
-
-### 1.1.0
-
-Added features X, Y, and Z.
-
----
-
-## Following extension guidelines
-
-Ensure that you've read through the extensions guidelines and follow the best practices for creating your extension.
-
-* [Extension Guidelines](https://code.visualstudio.com/api/references/extension-guidelines)
-
-## Working with Markdown
-
-You can author your README using Visual Studio Code. Here are some useful editor keyboard shortcuts:
-
-* Split the editor (`Cmd+\` on macOS or `Ctrl+\` on Windows and Linux).
-* Toggle preview (`Shift+Cmd+V` on macOS or `Shift+Ctrl+V` on Windows and Linux).
-* Press `Ctrl+Space` (Windows, Linux, macOS) to see a list of Markdown snippets.
-
-## For more information
-
-* [Visual Studio Code's Markdown Support](http://code.visualstudio.com/docs/languages/markdown)
-* [Markdown Syntax Reference](https://help.github.com/articles/markdown-basics/)
-
-**Enjoy!**
