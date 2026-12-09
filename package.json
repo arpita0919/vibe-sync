@@ -3,12 +3,12 @@
   "displayName": "Vibe Sync",
   "description": "Re-themes VS Code from the album art of the song playing in Spotify.",
   "version": "0.1.0",
-  "publisher": "YOUR-PUBLISHER-ID",
+  "publisher": "Arpita777",
   "license": "MIT",
   "icon": "images/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/YOUR-GITHUB-USERNAME/vibe-sync"
+    "url": "https://github.com/arpita0919/vibe-sync"
   },
   "engines": {
     "vscode": "^1.90.0"
