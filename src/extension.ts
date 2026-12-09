@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { execFile } from 'child_process';
 import { Vibrant } from 'node-vibrant/node';
-
+ 
 // AppleScript that asks the Spotify app what's playing.
 // Returns "" when Spotify is closed or paused.
 const SCRIPT = `
@@ -13,9 +13,9 @@ if application "Spotify" is running then
   end tell
 end if
 return ""`;
-
+ 
 type Track = { id: string; name: string; artist: string; artUrl: string };
-
+ 
 // Runs the AppleScript and turns its output into a Track (or null).
 function getNowPlaying(): Promise<Track | null> {
   return new Promise((resolve) => {
@@ -31,9 +31,9 @@ function getNowPlaying(): Promise<Track | null> {
     });
   });
 }
-
+ 
 // ---------- Look & feel: tweak these to taste ----------
-
+ 
 // Your theme's background colour. Everything is blended from this.
 const BASE = '#0d1017';
 // How much of the album's muted colour goes into the backgrounds (0 = none, 1 = full).
@@ -42,7 +42,7 @@ const BG_TINT = 0.28;
 const PASTEL = 0.3;
 // Recolour code (keywords, functions, strings) with the album's colours too?
 const SYNTAX = true;
-
+ 
 // Blends two hex colours. t = 0 gives a, t = 1 gives b.
 function mix(a: string, b: string, t: number): string {
   const ca = parseInt(a.slice(1), 16);
@@ -55,21 +55,21 @@ function mix(a: string, b: string, t: number): string {
   const hex = (channel(16) << 16) | (channel(8) << 8) | channel(0);
   return '#' + hex.toString(16).padStart(6, '0');
 }
-
+ 
 // Adds transparency to a hex colour. alpha is 0 to 1.
 function fade(hex: string, alpha: number): string {
   return hex + Math.round(alpha * 255).toString(16).padStart(2, '0');
 }
-
+ 
 type Theme = { colors: Record<string, string>; tokens: object | undefined };
-
+ 
 // ---------- Changing VS Code's colours ----------
-
+ 
 // Writes our theme on top of the user's own customisations.
 async function applyTheme(context: vscode.ExtensionContext, theme: Theme) {
   const config = vscode.workspace.getConfiguration('editor');
   const workbench = vscode.workspace.getConfiguration('workbench');
-
+ 
   // The first time we change anything, remember the user's own settings
   // so the reset command can put them back exactly.
   if (context.globalState.get('vibeSync.original') === undefined) {
@@ -79,14 +79,14 @@ async function applyTheme(context: vscode.ExtensionContext, theme: Theme) {
     // Wrapped in { value } because "no setting" (undefined) is a valid thing to remember.
     await context.globalState.update('vibeSync.originalTokens', { value: config.get('tokenColorCustomizations') });
   }
-
+ 
   const original = context.globalState.get<Record<string, string>>('vibeSync.original') ?? {};
   await workbench.update('colorCustomizations', { ...original, ...theme.colors }, vscode.ConfigurationTarget.Global);
-
+ 
   const originalTokens = context.globalState.get<{ value: object | undefined }>('vibeSync.originalTokens');
   await config.update('tokenColorCustomizations', theme.tokens ?? originalTokens?.value, vscode.ConfigurationTarget.Global);
 }
-
+ 
 // Puts back whatever the user had before Vibe Sync touched anything.
 async function resetColors(context: vscode.ExtensionContext) {
   const original = context.globalState.get<Record<string, string>>('vibeSync.original');
@@ -101,7 +101,7 @@ async function resetColors(context: vscode.ExtensionContext) {
     await context.globalState.update('vibeSync.originalTokens', undefined);
   }
 }
-
+ 
 // Turns three album colours into a full look:
 //   muted     -> all the backgrounds (editor, sidebar, panel, bars), kept dark
 //   primary   -> the main highlights (cursor, accent lines, keywords)
@@ -112,7 +112,7 @@ function buildTheme(muted: string, primary: string, secondary: string): Theme {
   const barBg = mix(BASE, muted, BG_TINT * 0.6);    // darkest: title + status bar
   const accent = mix(primary, '#ffffff', PASTEL);
   const accent2 = mix(secondary, '#ffffff', PASTEL);
-
+ 
   const colors: Record<string, string> = {
     // Backgrounds: muted album colour
     'editor.background': editorBg,
@@ -126,7 +126,7 @@ function buildTheme(muted: string, primary: string, secondary: string): Theme {
     'tab.inactiveBackground': sideBg,
     'titleBar.activeBackground': barBg,
     'statusBar.background': barBg,
-
+ 
     // Main highlights: primary colour
     'editorCursor.foreground': accent,
     'editorLineNumber.activeForeground': accent,
@@ -140,7 +140,7 @@ function buildTheme(muted: string, primary: string, secondary: string): Theme {
     'progressBar.background': accent,
     'statusBar.border': fade(accent, 0.6),
     'statusBar.foreground': mix(accent, '#ffffff', 0.5),
-
+ 
     // Buttons, links and other spots your theme colours purple/blue
     'button.background': accent,
     'button.foreground': BASE,
@@ -164,7 +164,7 @@ function buildTheme(muted: string, primary: string, secondary: string): Theme {
     'statusBarItem.remoteForeground': BASE,
     'checkbox.border': accent2,
     'textBlockQuote.border': accent,
-
+ 
     // Secondary highlights: secondary colour
     'editor.selectionBackground': fade(accent2, 0.25),
     'editorBracketMatch.border': accent2,
@@ -172,7 +172,7 @@ function buildTheme(muted: string, primary: string, secondary: string): Theme {
     'list.hoverBackground': fade(accent2, 0.1),
     'scrollbarSlider.background': fade(accent2, 0.15),
   };
-
+ 
   const tokens = SYNTAX ? {
     textMateRules: [
       { scope: ['keyword', 'storage.type', 'storage.modifier'], settings: { foreground: accent } },
@@ -181,12 +181,12 @@ function buildTheme(muted: string, primary: string, secondary: string): Theme {
       { scope: ['comment'], settings: { foreground: mix(muted, '#ffffff', 0.35), fontStyle: 'italic' } },
     ],
   } : undefined;
-
+ 
   return { colors, tokens };
 }
-
+ 
 // ---------- Album art -> colours ----------
-
+ 
 // Downloads the album art and builds a theme from its palette.
 async function themeFromArt(artUrl: string): Promise<Theme | null> {
   try {
@@ -203,47 +203,87 @@ async function themeFromArt(artUrl: string): Promise<Theme | null> {
     return null;
   }
 }
-
+ 
+// Kept so deactivate() can reset colours when VS Code closes.
+let savedContext: vscode.ExtensionContext | undefined;
+ 
 export function activate(context: vscode.ExtensionContext) {
+  savedContext = context;
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   status.text = '$(music) Vibe Sync starting...';
+  status.command = 'vibe-sync.toggle'; // clicking the song turns Vibe Sync on/off
   status.show();
   console.log('[vibe-sync] activated');
+ 
+  // On/off switch, remembered between VS Code sessions. On by default.
+  let enabled = context.globalState.get<boolean>('vibeSync.enabled', true);
   let lastId = '';
-
-  // Called every 3 seconds: update the status bar if the song changed.
+  let lastLabel = '';
+  let busy = false; // stops two checks overlapping if a download is slow
+ 
+  function showLabel(label: string) {
+    lastLabel = label;
+    status.text = enabled ? `$(music) ${label}` : `$(circle-slash) ${label}`;
+    status.tooltip = enabled ? 'Vibe Sync is on. Click to turn it off.' : 'Vibe Sync is off. Click to turn it on.';
+  }
+ 
+  // Called every 3 seconds: update the status bar and colours if the song changed.
   async function tick() {
-    const track = await getNowPlaying();
-    if (!track) {
-      status.text = '$(music) Nothing playing';
-      lastId = '';
-      return;
-    }
-    if (track.id === lastId) { return; } // same song, nothing to do
-    lastId = track.id;
-    status.text = `$(music) ${track.name} · ${track.artist}`;
-    status.tooltip = track.artUrl;
-
-    // New song: pull colours from its album art and paint VS Code with them.
-    const theme = await themeFromArt(track.artUrl);
-    if (theme) {
-      await applyTheme(context, theme);
-      console.log(`[vibe-sync] ${track.name}: accent ${theme.colors['focusBorder']}`);
+    if (busy) { return; }
+    busy = true;
+    try {
+      const track = await getNowPlaying();
+      if (!track) {
+        showLabel('Nothing playing');
+        lastId = '';
+        return;
+      }
+      if (track.id === lastId) { return; } // same song, nothing to do
+      lastId = track.id;
+      showLabel(`${track.name} · ${track.artist}`);
+ 
+      if (!enabled) { return; } // switched off: show the song, leave colours alone
+ 
+      // New song: pull colours from its album art and paint VS Code with them.
+      const theme = await themeFromArt(track.artUrl);
+      if (theme) {
+        await applyTheme(context, theme);
+        console.log(`[vibe-sync] ${track.name}: accent ${theme.colors['focusBorder']}`);
+      }
+    } finally {
+      busy = false;
     }
   }
-
+ 
+  async function toggle() {
+    enabled = !enabled;
+    await context.globalState.update('vibeSync.enabled', enabled);
+    showLabel(lastLabel);
+    if (enabled) {
+      lastId = ''; // forget the last song so the next check repaints right away
+      await tick();
+    } else {
+      await resetColors(context);
+    }
+    vscode.window.setStatusBarMessage(enabled ? 'Vibe Sync on' : 'Vibe Sync off', 2000);
+  }
+ 
   tick();
   const timer = setInterval(tick, 3000);
-
+ 
   context.subscriptions.push(
     status,
     { dispose: () => clearInterval(timer) },
-    vscode.commands.registerCommand('vibe-sync.helloWorld', () => {
-      vscode.window.showInformationMessage('Hello World from Vibe Sync!');
-    }),
-    vscode.commands.registerCommand('vibe-sync.testPink', () => applyTheme(context, buildTheme('#4a2040', '#ff69b4', '#b39ddb'))),
+    vscode.commands.registerCommand('vibe-sync.toggle', toggle),
     vscode.commands.registerCommand('vibe-sync.reset', () => resetColors(context))
   );
 }
-
-export function deactivate() {}
+ 
+// Runs when VS Code closes or the extension is disabled/uninstalled:
+// put the user's normal colours back so nothing is left behind.
+export function deactivate() {
+  if (savedContext) {
+    return resetColors(savedContext);
+  }
+}
+ 

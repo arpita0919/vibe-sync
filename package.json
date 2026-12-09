@@ -15,19 +15,15 @@
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
-      {
-        "command": "vibe-sync.helloWorld",
-        "title": "Hello World"
-      },
-      {
-        "command": "vibe-sync.testPink",
-        "title": "Vibe Sync: Test Pink"
-      },
-      {
-        "command": "vibe-sync.reset",
-        "title": "Vibe Sync: Reset Colours"
-      }
-    ]
+  {
+    "command": "vibe-sync.toggle",
+    "title": "Vibe Sync: Turn On/Off"
+  },
+  {
+    "command": "vibe-sync.reset",
+    "title": "Vibe Sync: Reset Colours"
+  }
+]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
