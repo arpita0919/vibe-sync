@@ -2,7 +2,7 @@
   "name": "vibe-sync",
   "displayName": "Vibe Sync",
   "description": "Re-themes VS Code from the album art of the song playing in Spotify.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "Arpita777",
   "license": "MIT",
   "icon": "images/icon.png",
