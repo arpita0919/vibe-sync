@@ -1,10 +1,31 @@
 import * as vscode from 'vscode';
 import { execFile } from 'child_process';
+import { readFile } from 'fs/promises';
+import { fileURLToPath } from 'url';
 import { Vibrant } from 'node-vibrant/node';
  
-// AppleScript that asks the Spotify app what's playing.
-// Returns "" when Spotify is closed or paused.
-const SCRIPT = `
+// ---------- Reading what Spotify is playing (one way per OS) ----------
+ 
+// art is where the album cover lives: a web address (macOS, Linux) or a file on disk (Windows).
+type Track = { id: string; name: string; artist: string; art: string };
+ 
+// Small helper: run a program and hand back its text output ('' if it failed).
+// onError lets a caller react to a specific failure, like the program not being installed.
+function run(cmd: string, args: string[], timeout: number, onError?: (err: NodeJS.ErrnoException) => void): Promise<string> {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout, windowsHide: true }, (err, stdout) => {
+      if (err) {
+        console.log(`[vibe-sync] ${cmd} error:`, err.message);
+        onError?.(err as NodeJS.ErrnoException);
+        return resolve('');
+      }
+      resolve(stdout.trim());
+    });
+  });
+}
+ 
+// macOS: ask the Spotify app directly with AppleScript.
+const MAC_SCRIPT = `
 if application "Spotify" is running then
   tell application "Spotify"
     if player state is playing then
@@ -14,22 +35,99 @@ if application "Spotify" is running then
 end if
 return ""`;
  
-type Track = { id: string; name: string; artist: string; artUrl: string };
+async function nowPlayingMac(): Promise<Track | null> {
+  const out = await run('osascript', ['-e', MAC_SCRIPT], 2000);
+  if (!out) { return null; }
+  const [id, name, artist, art] = out.split('|||');
+  return { id, name, artist, art };
+}
  
-// Runs the AppleScript and turns its output into a Track (or null).
-function getNowPlaying(): Promise<Track | null> {
-  return new Promise((resolve) => {
-    // timeout: give up after 2 seconds so a stuck osascript can't freeze us
-    execFile('osascript', ['-e', SCRIPT], { timeout: 2000 }, (err, stdout) => {
-      if (err) {
-        console.log('[vibe-sync] osascript error:', err.message);
-        return resolve(null);
-      }
-      if (!stdout.trim()) { return resolve(null); }
-      const [id, name, artist, artUrl] = stdout.trim().split('|||');
-      resolve({ id, name, artist, artUrl });
-    });
+// Linux: Spotify publishes what it's playing over MPRIS, and playerctl reads it.
+let warnedNoPlayerctl = false;
+ 
+async function nowPlayingLinux(): Promise<Track | null> {
+  const format = '{{status}}|||{{mpris:trackid}}|||{{xesam:title}}|||{{xesam:artist}}|||{{mpris:artUrl}}';
+  const out = await run('playerctl', ['--player=spotify', 'metadata', '--format', format], 2000, (err) => {
+    if (err.code === 'ENOENT' && !warnedNoPlayerctl) {
+      warnedNoPlayerctl = true;
+      vscode.window.showWarningMessage(
+        'Vibe Sync needs playerctl to see what Spotify is playing on Linux. ' +
+        'Install it with your package manager (for example: sudo apt install playerctl), then reload VS Code.'
+      );
+    }
   });
+  if (!out) { return null; }
+  const [status, id, name, artist, art] = out.split('|||');
+  if (status !== 'Playing') { return null; }
+  // Older Spotify builds report a broken open.spotify.com/image link; the same image lives on i.scdn.co.
+  const fixedArt = (art ?? '').replace('https://open.spotify.com/image/', 'https://i.scdn.co/image/');
+  return { id, name, artist, art: fixedArt };
+}
+ 
+// Windows: read Windows' own "now playing" media controls (the same ones the volume
+// pop-up shows) with PowerShell, and save the album cover to a temp file.
+const WIN_SCRIPT = `
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+  $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
+  $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation\`1'
+} | Select-Object -First 1
+function Await($op, [Type]$type) {
+  $task = $asTask.MakeGenericMethod($type).Invoke($null, @($op))
+  $task.Wait(-1) | Out-Null
+  $task.Result
+}
+[Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType=WindowsRuntime] | Out-Null
+$manager = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$session = $manager.GetSessions() | Where-Object {
+  $_.SourceAppUserModelId -like '*Spotify*' -and $_.GetPlaybackInfo().PlaybackStatus -eq 'Playing'
+} | Select-Object -First 1
+if (-not $session) { exit 0 }
+$props = Await ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+$art = ''
+if ($props.Thumbnail) {
+  $stream = Await ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+  $art = Join-Path $env:TEMP 'vibe-sync-art.jpg'
+  $in = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
+  $file = [System.IO.File]::Create($art)
+  $in.CopyTo($file)
+  $file.Close()
+  $in.Close()
+}
+Write-Output ($props.Title + '|||' + $props.Artist + '|||' + $art)
+`;
+ 
+async function nowPlayingWindows(): Promise<Track | null> {
+  // -EncodedCommand avoids quoting problems: PowerShell wants the script as base64 UTF-16.
+  const encoded = Buffer.from(WIN_SCRIPT, 'utf16le').toString('base64');
+  // PowerShell is slow to start, so give it longer than the other platforms.
+  const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], 8000);
+  if (!out) { return null; }
+  const [name, artist, art] = out.split('|||');
+  // Windows doesn't give us Spotify's track id, so title + artist stands in for it.
+  return { id: `${name}|${artist}`, name, artist, art: art ?? '' };
+}
+ 
+// Picks the right reader for this computer. null = nothing playing (or not supported).
+function getNowPlaying(): Promise<Track | null> {
+  switch (process.platform) {
+    case 'darwin': return nowPlayingMac();
+    case 'linux': return nowPlayingLinux();
+    case 'win32': return nowPlayingWindows();
+    default: return Promise.resolve(null);
+  }
+}
+ 
+// Loads the album cover as raw bytes, whether it's a web address or a file on disk.
+async function loadArt(art: string): Promise<Buffer> {
+  if (art.startsWith('http://') || art.startsWith('https://')) {
+    const res = await fetch(art);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  const path = art.startsWith('file://') ? fileURLToPath(art) : art;
+  return readFile(path);
 }
  
 // ---------- Look & feel: tweak these to taste ----------
@@ -212,11 +310,10 @@ function buildTheme(muted: string, primary: string, secondary: string): Theme {
  
 // ---------- Album art -> colours ----------
  
-// Downloads the album art and builds a theme from its palette.
-async function themeFromArt(artUrl: string): Promise<Theme | null> {
+// Loads the album art and builds a theme from its palette.
+async function themeFromArt(art: string): Promise<Theme | null> {
   try {
-    const res = await fetch(artUrl);
-    const image = Buffer.from(await res.arrayBuffer());
+    const image = await loadArt(art);
     const p = await Vibrant.from(image).getPalette();
     const muted = p.DarkMuted ?? p.Muted ?? p.DarkVibrant;
     const primary = p.Vibrant ?? p.LightVibrant ?? p.Muted;
@@ -233,9 +330,9 @@ async function themeFromArt(artUrl: string): Promise<Theme | null> {
 let savedContext: vscode.ExtensionContext | undefined;
  
 export function activate(context: vscode.ExtensionContext) {
-  // Vibe Sync talks to the Spotify app through AppleScript, which only exists on macOS.
-  if (process.platform !== 'darwin') {
-    vscode.window.showWarningMessage('Vibe Sync only works on macOS with the Spotify desktop app for now.');
+  // Vibe Sync knows how to talk to Spotify on macOS, Windows and Linux only.
+  if (!['darwin', 'win32', 'linux'].includes(process.platform)) {
+    vscode.window.showWarningMessage('Vibe Sync works on macOS, Windows and Linux with the Spotify desktop app.');
     return;
   }
   savedContext = context;
@@ -286,13 +383,15 @@ export function activate(context: vscode.ExtensionContext) {
         return;
       }
       if (track.id === lastId) { return; } // same song, nothing to do
-      lastId = track.id;
       showLabel(`${track.name} · ${track.artist}`);
+      // No cover yet (Windows sometimes sends it a moment late): leave lastId alone so we try again.
+      if (!track.art) { return; }
+      lastId = track.id;
  
       if (!enabled) { return; } // switched off: show the song, leave colours alone
  
       // New song: pull colours from its album art and paint VS Code with them.
-      const theme = await themeFromArt(track.artUrl);
+      const theme = await themeFromArt(track.art);
       if (theme) {
         await applyTheme(theme);
         console.log(`[vibe-sync] ${track.name}: accent ${theme.colors['focusBorder']}`);

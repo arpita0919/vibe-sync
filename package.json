@@ -1,8 +1,8 @@
 {
   "name": "vibe-sync",
   "displayName": "Vibe Sync",
-  "description": "Re-themes VS Code from the album art of the song playing in Spotify.",
-  "version": "0.1.1",
+  "description": "Re-themes VS Code from the album art of the song playing in Spotify, on macOS, Windows and Linux.",
+  "version": "0.2.0",
   "publisher": "Arpita777",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -24,7 +24,10 @@
     "album art",
     "colors",
     "aesthetic",
-    "vibe"
+    "vibe",
+    "windows",
+    "linux",
+    "macos"
   ],
   "activationEvents": [
     "onStartupFinished"
@@ -68,3 +71,4 @@
     "node-vibrant": "^4.0.4"
   }
 }
+ 
