@@ -2,6 +2,9 @@ import * as vscode from 'vscode';
 import { execFile } from 'child_process';
 import { readFile } from 'fs/promises';
 import { fileURLToPath } from 'url';
+import { writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { Vibrant } from 'node-vibrant/node';
  
 // ---------- Reading what Spotify is playing (one way per OS) ----------
@@ -87,23 +90,40 @@ $session = $manager.GetSessions() | Where-Object {
 if (-not $session) { exit 0 }
 $props = Await ($session.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
 $art = ''
-if ($props.Thumbnail) {
-  $stream = Await ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-  $art = Join-Path $env:TEMP 'vibe-sync-art.jpg'
-  $in = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
-  $file = [System.IO.File]::Create($art)
-  $in.CopyTo($file)
-  $file.Close()
-  $in.Close()
+# Saving the cover is the fiddly part, so a failure here still reports the song.
+try {
+  if ($props.Thumbnail) {
+    [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType=WindowsRuntime] | Out-Null
+    [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType=WindowsRuntime] | Out-Null
+    $stream = Await ($props.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+    $size = [uint32]$stream.Size
+    $reader = [Windows.Storage.Streams.DataReader]::new($stream)
+    Await ($reader.LoadAsync($size)) ([uint32]) | Out-Null
+    $bytes = New-Object byte[] $size
+    $reader.ReadBytes($bytes)
+    $reader.Dispose()
+    $art = Join-Path $env:TEMP 'vibe-sync-art.jpg'
+    [System.IO.File]::WriteAllBytes($art, $bytes)
+  }
+} catch {
+  [Console]::Error.WriteLine('cover: ' + $_.Exception.Message)
+  $art = ''
 }
 Write-Output ($props.Title + '|||' + $props.Artist + '|||' + $art)
 `;
  
+// The script is saved to a temp .ps1 file and run from there. (Some antivirus tools
+// block PowerShell's -EncodedCommand, and long scripts don't survive command-line quoting.)
+let winScriptPath = '';
+ 
 async function nowPlayingWindows(): Promise<Track | null> {
-  // -EncodedCommand avoids quoting problems: PowerShell wants the script as base64 UTF-16.
-  const encoded = Buffer.from(WIN_SCRIPT, 'utf16le').toString('base64');
+  if (!winScriptPath) {
+    winScriptPath = join(tmpdir(), 'vibe-sync-now-playing.ps1');
+    // The BOM tells Windows PowerShell the file is UTF-8.
+    writeFileSync(winScriptPath, '\ufeff' + WIN_SCRIPT, 'utf8');
+  }
   // PowerShell is slow to start, so give it longer than the other platforms.
-  const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], 8000);
+  const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', winScriptPath], 10000);
   if (!out) { return null; }
   const [name, artist, art] = out.split('|||');
   // Windows doesn't give us Spotify's track id, so title + artist stands in for it.
